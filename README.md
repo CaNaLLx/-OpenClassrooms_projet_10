@@ -79,7 +79,7 @@ L'option **« Fin des consultations »** rejoue le catalogue à la fin des clics
 - [Comparaison détaillée](docs/comparaison.md) : formules, résultats, exemples et limites.
 - [Carte des modèles](models/README.md) : contenu de l'artefact et contrat de prédiction.
 
-La cible est **Streamlit → Azure Functions serverless → Blob Storage privé**, avec des bases Utilisateurs et Articles actualisées par ingestion. Le moteur NumPy et son contrat sont réutilisables. Le déploiement Azure et le test HTTP réel sont prévus pour la phase suivante.
+La cible est **Streamlit → Azure Functions serverless → Blob Storage privé**, avec des bases Utilisateurs et Articles actualisées par ingestion. La [fonction HTTP et son guide](docs/azure_function.md) permettent de lancer le moteur avec Core Tools et de préparer le déploiement Azure.
 
 ## Tests
 

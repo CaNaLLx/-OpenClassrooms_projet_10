@@ -62,6 +62,24 @@ class Recommender:
         start, stop = self.data["history_offsets"][position:position + 2]
         return self.data["history_articles"][start:stop]
 
+    def interface_options(self):
+        data = self.data
+        users = np.argsort(data["last_times"])[-1000:][::-1]
+        preferences = {}
+        for period, stamp in (("latest", self.reference_time), ("last_reads", self.cutoff - 1)):
+            available = np.flatnonzero(data["published_at"] <= stamp)
+            recent = available[np.argsort(data["published_at"][available])[-30:][::-1]]
+            popular = available[np.argsort(data["counts"][available])[-30:][::-1]]
+            preferences[period] = list(dict.fromkeys(data["article_ids"][np.r_[recent, popular]].tolist()))
+        return {
+            "user_ids": data["user_ids"][users].tolist(),
+            "new_user_id": int(data["user_ids"].max()) + 1,
+            "reference_time": self.reference_time,
+            "last_read_time": self.cutoff - 1,
+            "selected_method": self.selected_method,
+            "preference_articles": preferences,
+        }
+
     def candidates(self, at_time):
         published = self.data["published_at"]
         available = published <= at_time

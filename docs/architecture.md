@@ -84,6 +84,6 @@ Ces bases et l'ingestion sont une cible à implémenter. Le prototype utilise le
 
 Requête : `GET /api/recommend?user_id=123`. La fonction appellera `model.recommend(123)` avec la méthode enregistrée. La réponse contiendra `user_id`, `method`, `article_ids` (cinq identifiants), `articles`, `history`, `reference_time` et `fallback_count`.
 
-Le plan envisagé est Flex Consumption avec zéro instance « always ready ». Le modèle sera chargé une fois par processus depuis Blob Storage privé, avec identité managée. Le déploiement et l'appel HTTP réel seront vérifiés dans la phase suivante ; aucune ressource Azure n'est créée ici.
+Le test local utilise Core Tools et le fichier modèle sur disque. La route `/api/options` fournit les choix affichés dans Streamlit. Sur Azure, la cible est Flex Consumption avec zéro instance « always ready », et le modèle sera chargé depuis Blob Storage privé par identité managée. Le [guide Azure](azure_function.md) décrit le test local et la mise en ligne.
 
 Références : [Azure Functions Python](https://learn.microsoft.com/en-us/azure/azure-functions/functions-reference-python), [Azure Table Storage](https://learn.microsoft.com/en-us/azure/storage/tables/table-storage-overview), [Flex Consumption](https://learn.microsoft.com/en-us/azure/azure-functions/flex-consumption-plan).

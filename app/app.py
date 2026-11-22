@@ -3,8 +3,8 @@ import os
 from pathlib import Path
 import sys
 
-import numpy as np
 import pandas as pd
+import requests
 import streamlit as st
 
 
@@ -16,6 +16,8 @@ NAMES = {"content": "Basé sur le contenu", "collaborative": "Filtrage collabora
 SOURCES = {"personalized": "Personnalisé", "popularity": "Repli : popularité", "freshness": "Repli : fraîcheur"}
 MODEL_DIR = Path(os.getenv("MODEL_DIR", str(ROOT / "models")))
 MODEL_PATH = MODEL_DIR / "recommender.npz"
+FUNCTION_URL = os.getenv("AZURE_FUNCTION_URL", "").rstrip("/")
+FUNCTION_KEY = os.getenv("AZURE_FUNCTION_KEY", "")
 
 st.set_page_config(page_title="My Content", layout="wide")
 st.title("My Content")
@@ -27,26 +29,58 @@ def load_model(path, modified):
     return Recommender.load(path)
 
 
+def get_json(base_url, key, route, params=None):
+    headers = {"x-functions-key": key} if key else {}
+    try:
+        response = requests.get(f"{base_url}/{route}", params=params, headers=headers, timeout=90)
+    except requests.RequestException as error:
+        raise ValueError("La fonction Azure est inaccessible.") from error
+    try:
+        payload = response.json()
+    except ValueError as error:
+        raise ValueError(f"La fonction Azure a renvoyé une réponse inattendue (HTTP {response.status_code}).") from error
+    if not response.ok:
+        raise ValueError(payload.get("error", f"Erreur HTTP {response.status_code}."))
+    return payload
+
+
+@st.cache_data(ttl=60)
+def load_remote_options(url, key):
+    return get_json(url, key, "options")
+
+
 try:
-    model = load_model(str(MODEL_PATH), MODEL_PATH.stat().st_mtime_ns)
     metrics = json.loads((MODEL_DIR / "metrics.json").read_text(encoding="utf-8"))
     scenarios = json.loads((MODEL_DIR / "scenarios.json").read_text(encoding="utf-8"))
 except (OSError, ValueError, KeyError):
-    st.error("Le modèle n'est pas disponible. Exécutez d'abord le notebook de comparaison.")
+    st.error("Les résultats d'évaluation sont indisponibles. Exécutez le notebook de comparaison.")
     st.stop()
 
-d = model.data
+try:
+    if FUNCTION_URL:
+        ui = load_remote_options(FUNCTION_URL, FUNCTION_KEY)
+    else:
+        model = load_model(str(MODEL_PATH), MODEL_PATH.stat().st_mtime_ns)
+        ui = model.interface_options()
+except (OSError, ValueError, KeyError) as error:
+    st.error(f"Le modèle est indisponible. {error}")
+    st.stop()
+
 now = pd.Timestamp.now(tz="UTC")
-offset = now - pd.to_datetime(model.reference_time, unit="ms", utc=True)
+offset = now - pd.to_datetime(ui["reference_time"], unit="ms", utc=True)
 st.caption("Simulation : la dernière création ou consultation du jeu de données correspond à aujourd'hui. Les écarts entre dates sont conservés.")
+if FUNCTION_URL:
+    st.caption("Recommandations calculées par Azure Functions.")
+
+period = st.radio("Catalogue à utiliser", ["Dernière activité", "Fin des consultations"], horizontal=True)
+period_key = "latest" if period == "Dernière activité" else "last_reads"
+at_time = ui["reference_time"] if period_key == "latest" else ui["last_read_time"]
 
 new_user = st.checkbox("Tester un nouvel utilisateur")
 seeds = None
 if new_user:
-    user_id = int(d["user_ids"].max()) + 1
-    recent = np.argsort(d["published_at"])[-30:][::-1]
-    popular = np.argsort(d["counts"])[-30:][::-1]
-    preferences = list(dict.fromkeys(d["article_ids"][np.r_[recent, popular]].tolist()))
+    user_id = ui["new_user_id"]
+    preferences = ui["preference_articles"][period_key]
     preference = st.selectbox("Premier article apprécié (facultatif)", [None, *preferences],
                               format_func=lambda x: "Aucune préférence" if x is None else str(x))
     seeds = [] if preference is None else [int(preference)]
@@ -56,28 +90,31 @@ else:
     if manual:
         user_id = int(st.number_input("Identifiant utilisateur", min_value=0, value=0, step=1))
     else:
-        positions = np.argsort(d["last_times"])[-1000:][::-1]
-        user_id = int(st.selectbox("Utilisateur", d["user_ids"][positions].tolist()))
+        user_id = int(st.selectbox("Utilisateur", ui["user_ids"]))
 
-period = st.radio("Catalogue à utiliser", ["Dernière activité", "Fin des consultations"], horizontal=True)
-at_time = model.reference_time if period == "Dernière activité" else model.cutoff - 1
 display_time = pd.to_datetime(at_time, unit="ms", utc=True) + offset
 st.caption(f"Date de simulation du catalogue : {display_time:%d/%m/%Y %H:%M} UTC.")
-if period == "Dernière activité":
+if period_key == "latest":
     st.caption("Le catalogue contient des publications postérieures aux dernières consultations. Le collaboratif peut donc utiliser le repli pour des articles sans clics.")
 
-position = model.user_position(user_id)
-history = seeds if seeds is not None else ([] if position is None else [int(x) for x in d["last_articles"][position] if x >= 0])
-if history:
-    st.write("Lectures ou préférences utilisées :", ", ".join(str(article) for article in history))
-else:
-    st.info("Sans historique ni préférence, les deux méthodes utilisent le même repli.")
+
+def get_recommendations(method):
+    if not FUNCTION_URL:
+        return model.recommend(user_id, method, at_time, seeds)
+    params = {"user_id": user_id, "method": method, "period": period_key}
+    if seeds is not None:
+        params["seed_articles"] = ",".join(map(str, seeds))
+    return get_json(FUNCTION_URL, FUNCTION_KEY, "recommend", params)
 
 
 def display_result(result):
     if len(result["article_ids"]) != 5:
         st.error("Le catalogue ne contient pas cinq articles disponibles et non lus.")
         return
+    if result["history"]:
+        st.write("Lectures ou préférences utilisées :", ", ".join(map(str, result["history"])))
+    else:
+        st.info("Sans historique ni préférence, les deux méthodes utilisent le même repli.")
     frame = pd.DataFrame(result["articles"])
     frame.insert(0, "Rang", range(1, 6))
     frame["published_at"] = (pd.to_datetime(frame.published_at, unit="ms", utc=True) + offset).dt.strftime("%d/%m/%Y %H:%M")
@@ -93,12 +130,13 @@ recommend_tab, compare_tab, cases_tab, results_tab = st.tabs(
     ["Recommandations", "Comparer les approches", "Exemples testés", "Résultats"])
 
 with recommend_tab:
-    options = [model.selected_method, *[method for method in NAMES if method != model.selected_method]]
+    selected_method = ui["selected_method"]
+    options = [selected_method, *[method for method in NAMES if method != selected_method]]
     method = st.selectbox("Approche", options, format_func=NAMES.get)
-    st.caption(f"Approche retenue pour le besoin métier : {NAMES[model.selected_method]}.")
+    st.caption(f"Approche retenue pour le besoin métier : {NAMES[selected_method]}.")
     if st.button("Recommander cinq articles", type="primary"):
         try:
-            display_result(model.recommend(user_id, method, at_time, seeds))
+            display_result(get_recommendations(method))
         except ValueError as error:
             st.error(str(error))
     st.caption("Le jeu fournit les identifiants et catégories des articles, sans titre ni lien.")
@@ -111,7 +149,7 @@ with compare_tab:
             with column:
                 st.subheader(NAMES[method])
                 try:
-                    display_result(model.recommend(user_id, method, at_time, seeds))
+                    display_result(get_recommendations(method))
                 except ValueError as error:
                     st.error(str(error))
     st.caption("Les scores des deux méthodes ont des échelles différentes ; ils ne sont pas des probabilités.")
