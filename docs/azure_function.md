@@ -4,17 +4,16 @@ La route `GET /api/recommend?user_id=1956` charge le modèle entraîné et renvo
 
 ## Tester sur le PC
 
-Installe Azure Functions Core Tools v4. Depuis le dossier du projet dans PowerShell, lance les commandes suivantes. Le fichier `models/recommender.npz` doit être présent.
+Depuis la racine du projet dans PowerShell, installe les dépendances dans `.venv`, puis lance la fonction. Le fichier `models/recommender.npz` doit être présent.
 
 ```powershell
 .\.venv\Scripts\python.exe -m pip install -r azure_function/requirements.txt
-.\.venv\Scripts\python.exe -m azure_function.package
-$env:Path = "$(Resolve-Path '.venv/Scripts');$env:Path"
-Set-Location '.runtime/azure-function'
-func start
+.\.venv\Scripts\python.exe -m azure_function.package --start
 ```
 
-Sur ce PC, les Core Tools ont également été préparés dans `.runtime/core-tools/4.17.0`. Si `func` n’est pas reconnu, depuis `.runtime/azure-function`, lance `& '..\core-tools\4.17.0\func.exe' start`.
+Le lanceur trouve Core Tools v4 sur le PC ou dans `.runtime/core-tools` et lui fait utiliser le Python de `.venv`. Il prépare automatiquement le dossier d’exécution.
+
+Si le port 7071 est déjà utilisé, teste d’abord la fonction ci-dessous. Pour démarrer sur un autre port, ajoute `--port 7072` et emploie 7072 dans les deux URL. Si ton terminal se trouve dans `.runtime\azure-function`, reviens à la racine avec `Set-Location ..\..` avant de lancer la commande.
 
 Dans un deuxième terminal, teste d’abord la réponse de la fonction.
 
