@@ -26,6 +26,10 @@ Le score est la similarité cosinus entre le profil et le candidat. Aucun score 
 
 **Atouts :** démarrage avec peu de préférences, articles sans clic, personnalisation indépendante des autres utilisateurs. **Limites :** qualité des embeddings, répétition des thèmes, profil impossible sans préférence, encodeur compatible nécessaire à un nouvel article réel.
 
+La vidéo sur le filtrage par contenu construit un profil à partir de films et de notes. Dans My Content, les clics tiennent lieu de notes et les lectures récentes comptent davantage. [Vidéo sur le filtrage par contenu](https://www.youtube.com/watch?v=YMZmLx-AUvY)
+
+Le tutoriel Heartbeat calcule la similarité cosinus entre des produits décrits par leurs vecteurs TF-IDF. Globo.com fournit directement les vecteurs des articles. My Content réduit leur dimension par ACP et calcule la similarité entre chaque candidat et le profil du lecteur. [Article Heartbeat](https://heartbeat.comet.ml/recommender-systems-with-python-part-i-content-based-filtering-5df4940bd831) · [Code du tutoriel](https://github.com/nikitaa30/Content-based-Recommender-System/blob/master/recommender_system.py)
+
 Références : [Pazzani et Billsus, 2007](https://doi.org/10.1007/978-3-540-72079-9_10), [cosinus scikit-learn](https://scikit-learn.org/stable/modules/generated/sklearn.metrics.pairwise.cosine_similarity.html).
 
 ## Protocole et résultats

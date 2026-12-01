@@ -13,9 +13,10 @@ flowchart LR
     CB --> V
     V --> C[Décision métier]
     C --> M[Artefact NPZ et rapports JSON]
-    M --> S[Streamlit local]
+    M -->|Charge le NPZ| F[Azure Function en local]
     U[Utilisateur] --> S
-    S --> R[Cinq articles et origine des suggestions]
+    S[Streamlit local] -->|Appel HTTP| F
+    F -->|Cinq articles en JSON| S
 ```
 
 | Brique actuelle | Entrée | Fonction | Sortie |
@@ -27,7 +28,10 @@ flowchart LR
 | Évaluation | Modèles et clics futurs | Comparer pertinence, diversité, repli et nouveaux articles sur les mêmes cas | Résultats distincts de validation et test |
 | Décision métier | Validation et exigence d'articles entrants | Choisir une méthode répondant à l'exigence déclarée | Méthode et justification |
 | Export | Modèles et profils | Sauvegarder catalogue, profils, voisins et décision | NPZ et rapports JSON |
-| Streamlit | Utilisateur, méthode et date | Appeler le moteur, afficher cinq suggestions et comparer les approches | Démonstration locale |
+| Azure Function locale | Identifiant utilisateur et fichier NPZ | Calculer les suggestions et exposer le résultat par HTTP | Cinq articles en JSON |
+| Streamlit | Utilisateur, méthode et date | Appeler la fonction, afficher cinq suggestions et comparer les approches | Démonstration locale |
+
+Streamlit peut aussi charger le modèle directement si aucune URL de fonction n’est renseignée.
 
 ## Cible serverless Azure
 
@@ -80,9 +84,9 @@ flowchart LR
 
 Ces bases et l'ingestion sont une cible à implémenter. Le prototype utilise les fichiers et le modèle exporté ; la saisie d'une préférence dans l'interface est une simulation.
 
-## Contrat prévu pour la fonction
+## Contrat HTTP de la fonction
 
-Requête : `GET /api/recommend?user_id=123`. La fonction appellera `model.recommend(123)` avec la méthode enregistrée. La réponse contiendra `user_id`, `method`, `article_ids` (cinq identifiants), `articles`, `history`, `reference_time` et `fallback_count`.
+La route `GET /api/recommend?user_id=123` appelle `model.recommend(123)` avec la méthode enregistrée. La réponse contient `user_id`, `method`, `article_ids` (cinq identifiants), `articles`, `history`, `reference_time` et `fallback_count`.
 
 Le test local utilise Core Tools et le fichier modèle sur disque. La route `/api/options` fournit les choix affichés dans Streamlit. Sur Azure, la cible est Flex Consumption avec zéro instance « always ready », et le modèle sera chargé depuis Blob Storage privé par identité managée. Le [guide Azure](azure_function.md) décrit le test local et la mise en ligne.
 

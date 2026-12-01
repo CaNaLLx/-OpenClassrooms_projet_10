@@ -30,9 +30,17 @@ $env:AZURE_FUNCTION_URL = 'http://localhost:7071/api'
 
 Choisis l’utilisateur 1956 dans Streamlit, puis affiche les recommandations. La mention « Recommandations calculées par Azure Functions » signale le mode qui passe par la fonction. Le paramètre facultatif `method=collaborative` permet de comparer les méthodes. Le code de prédiction est celui de `src/recommender.py`.
 
-[Installation et lancement avec Core Tools](https://learn.microsoft.com/azure/azure-functions/functions-run-local)
+[Installation et lancement avec Core Tools](https://learn.microsoft.com/azure/azure-functions/functions-run-local) · [Démarrage rapide Python dans VS Code](https://learn.microsoft.com/fr-fr/azure/azure-functions/how-to-create-function-vs-code?pivots=programming-language-python)
 
 Le mode local a été vérifié sur Core Tools 4.17.0. Les réponses pour un utilisateur connu et un nouveau lecteur contiennent cinq articles identiques aux résultats du moteur Python. Streamlit affiche et compare ces résultats en passant par HTTP.
+
+## Choisir le plan et lire le modèle
+
+Chaque requête de Streamlit déclenche une exécution de la fonction. Les décorateurs `@app.route` définissent les deux routes HTTP du projet avec le modèle Python v2 du démarrage rapide Microsoft. [Vidéo Microsoft sur le serverless](https://www.youtube.com/watch?v=coT4IlGQLCw)
+
+La liaison d’entrée Blob peut fournir le contenu d’un blob ou un client à la fonction. Dans My Content, les deux routes passent par le même chargeur. Au premier appel du processus, le chargeur télécharge le modèle dans un fichier temporaire avec le SDK Azure Blob Storage. Les appels suivants sur ce processus réutilisent le modèle chargé. En local, le chargeur lit le fichier du projet. [Liaison d’entrée Blob](https://learn.microsoft.com/fr-fr/azure/azure-functions/functions-bindings-storage-blob-input?tabs=python-v2&pivots=programming-language-python) · [SDK Azure Blob Storage](https://learn.microsoft.com/fr-fr/azure/storage/blobs/storage-blob-download-python)
+
+Le PDF d’OpenClassrooms donne les seuils du plan Consommation classique. Le projet prévoit **Flex Consumption à la demande**, avec zéro instance « Always Ready ». Pour les abonnements admissibles, Microsoft indique **250 000 exécutions et 100 000 Go·s par mois**, partagés dans l’abonnement. Blob Storage est facturé séparément. [PDF OpenClassrooms](https://s3.eu-west-1.amazonaws.com/course.oc-static.com/projects/Ing%C3%A9nieur_IA_P7/Seuils_gratuite%CC%81_Azure.pdf) · [Tarifs Azure Functions](https://azure.microsoft.com/fr-fr/pricing/details/functions/)
 
 ## Passer sur Azure
 
@@ -55,8 +63,23 @@ Le mode local a été vérifié sur Core Tools 4.17.0. Les réponses pour un uti
    az functionapp deployment source config-zip --resource-group "<groupe>" --name "<function-app>" --src ".runtime/azure-function.zip" --build-remote true
    ```
 
-5. Dans les variables d’environnement du serveur Streamlit, renseigne `AZURE_FUNCTION_URL` avec l’URL HTTPS de la Function App, suivie de `/api`. Renseigne `AZURE_FUNCTION_KEY` avec une **clé d’hôte** de l’application pour autoriser les deux routes. Lance Streamlit et vérifie qu’un clic affiche cinq recommandations.
+5. Dans les variables d’environnement du serveur Streamlit, renseigne `AZURE_FUNCTION_URL` avec l’URL HTTPS de la Function App, suivie de `/api`. Renseigne `AZURE_FUNCTION_KEY` avec une **clé d’hôte** de l’application pour autoriser les deux routes. Vérifie que le résultat contient cinq articles et que l’interface les affiche.
 
-Le paquet contient seulement la fonction, le moteur Python et les dépendances nécessaires. La fonction charge le modèle au premier appel et le garde en mémoire pour les appels suivants. L’application lit `models/metrics.json` et `models/scenarios.json` pour ses onglets d’évaluation.
+   ```powershell
+   $headers = @{ 'x-functions-key' = $env:AZURE_FUNCTION_KEY }
+   $result = Invoke-RestMethod "$($env:AZURE_FUNCTION_URL)/recommend?user_id=1956" -Headers $headers
+   $result.article_ids
+   ```
+
+Le paquet contient la fonction, le moteur Python et le fichier de dépendances. L’application lit `models/metrics.json` et `models/scenarios.json` pour ses onglets d’évaluation.
 
 [Déploiement par archive sur Flex Consumption](https://learn.microsoft.com/azure/azure-functions/deployment-zip-push) · [Accès aux blobs avec une identité Azure](https://learn.microsoft.com/azure/storage/blobs/authorize-access-azure-active-directory)
+
+## Héberger le tableau de bord
+
+Pour une démonstration en ligne, [Streamlit Community Cloud](https://docs.streamlit.io/deploy/streamlit-community-cloud/deploy-your-app/deploy) peut lancer `app/app.py` depuis la branche GitHub du projet. Dans **Advanced settings → Secrets**, ajoute au premier niveau les deux variables ci-dessous. Le tableau de bord utilise alors la fonction Azure et les rapports JSON versionnés.
+
+```toml
+AZURE_FUNCTION_URL = "https://<function-app>.azurewebsites.net/api"
+AZURE_FUNCTION_KEY = "<clé d’hôte>"
+```
