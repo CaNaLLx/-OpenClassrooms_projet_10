@@ -29,4 +29,4 @@ Les preuves locales sont distinguées des tâches cloud restantes. Un test du mo
 - Concentration des catégories et similarité des suggestions : indicateurs descriptifs, sans prétendre prouver un effet de bulle à long terme.
 - Différence entre meilleure pertinence globale et respect de l'exigence d'articles entrants.
 
-Les supports de soutenance seront reconstruits à partir de cette version validée dans une phase ultérieure.
+Le support de soutenance présente ces résultats et distingue l'appel HTTP vérifié en local du déploiement sur Azure. Pour la démonstration en ligne, vérifier que les deux routes de la Function App répondent et que Streamlit affiche les cinq articles depuis cette fonction. [Guide de déploiement](azure_function.md)
