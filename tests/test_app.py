@@ -21,19 +21,14 @@ class AppTests(unittest.TestCase):
         self.directory = tempfile.TemporaryDirectory()
         root = Path(self.directory.name)
         self.model.save(root / "recommender.npz")
-        values = {"hit_rate_at_5": .1, "mrr_at_5": .05, "catalog_coverage_at_5": .5,
-                  "distinct_categories": 3., "personalized_new_article_share": .1, "fallback_share": .1}
-        metrics = {"decision": {"reason": "Personnaliser les articles sans clic.", "best_validation_accuracy": "collaborative"},
-                   "test": {"methods": {method: values for method in ("content", "collaborative")},
-                            "cases": 100, "unique_users": 100}}
-        scenarios = {"concentration": {"user_id": 99, "history": [1],
-                                       "content_articles": [4, 5], "collaborative_articles": [3, 2],
-                                       "content_categories": [1, 1], "collaborative_categories": [2, 1],
-                                       "content_concentration": 1., "collaborative_concentration": .5,
-                                       "interpretation": "Exemple descriptif."}, "new_article": None}
+        values = {"hit_rate_at_5": .1, "distinct_categories": 3.}
+        metrics = {"decision": {"reason": "Personnaliser les articles sans clic."},
+                   "test": {"methods": {"content": values, "collaborative": values}, "cases": 100}}
+        scenarios = {"concentration": {"user_id": 99, "content_categories": [1, 1],
+                                       "collaborative_categories": [2, 1]}, "new_article": None}
         for name, content in (("metrics.json", metrics), ("scenarios.json", scenarios)):
             (root / name).write_text(json.dumps(content), encoding="utf-8")
-        self.environment = patch.dict(os.environ, {"MODEL_DIR": str(root)})
+        self.environment = patch.dict(os.environ, {"MODEL_DIR": str(root), "AZURE_FUNCTION_URL": ""})
         self.environment.start()
 
     def tearDown(self):
@@ -45,18 +40,19 @@ class AppTests(unittest.TestCase):
         app.button[0].click().run()
         self.assertEqual(len(app.exception), 0)
         self.assertEqual(app.dataframe[0].value.Article.tolist(), self.model.recommend(99, "content")["article_ids"])
-        app.button[1].click().run()
+        app.checkbox[1].set_value(True).run()
+        app.button[0].click().run()
         self.assertEqual(len(app.exception), 0)
-        self.assertEqual(app.dataframe[0].value.Article.tolist(), self.model.recommend(99, "collaborative")["article_ids"])
-        self.assertEqual(app.dataframe[1].value.Article.tolist(), self.model.recommend(99, "content")["article_ids"])
+        self.assertEqual(app.dataframe[0].value.Article.tolist(), self.model.recommend(99, "content")["article_ids"])
+        self.assertEqual(app.dataframe[1].value.Article.tolist(), self.model.recommend(99, "collaborative")["article_ids"])
 
     def test_new_user_and_first_preference(self):
         app = AppTest.from_file(ROOT / "app/app.py", default_timeout=30).run()
-        app.checkbox[0].set_value(True).run()
+        app.selectbox[0].set_value("Nouvel utilisateur").run()
         app.button[0].click().run()
         self.assertEqual(len(app.exception), 0)
         self.assertTrue(app.dataframe[0].value.Origine.str.startswith("Repli").all())
-        app.selectbox[0].set_value(1).run()
+        app.selectbox[1].set_value(1).run()
         app.button[0].click().run()
         self.assertEqual(len(app.exception), 0)
         self.assertEqual(app.dataframe[0].value.Article.iloc[0], 4)

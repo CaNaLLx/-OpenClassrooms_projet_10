@@ -3,11 +3,10 @@ from pathlib import Path
 import time
 
 import numpy as np
-import pandas as pd
 from scipy import sparse
 from sklearn.preprocessing import normalize
 
-from src.data import ROOT, load_data, prepare_catalog, time_periods
+from src.data import ROOT
 from src.recommender import Recommender
 
 

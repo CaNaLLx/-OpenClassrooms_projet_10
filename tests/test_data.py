@@ -7,9 +7,19 @@ import numpy as np
 import pandas as pd
 
 from src.data import HOUR, load_data
+from src.evaluate import evaluation_events
 
 
 class DataTest(unittest.TestCase):
+    def test_evaluation_keeps_first_new_click_of_known_user(self):
+        clicks = pd.DataFrame({
+            "user_id": [1, 1, 1, 1, 2, 3, 3],
+            "click_article_id": [1, 1, 2, 3, 5, 6, 8],
+            "click_timestamp": [1, 3, 4, 5, 3, 2, 6],
+        })
+        cases = evaluation_events(clicks, start=3, end=6)
+        self.assertEqual(cases[["user_id", "click_article_id"]].values.tolist(), [[1, 2]])
+
     def test_invalid_times_and_duplicates_are_counted(self):
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory)
