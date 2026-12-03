@@ -33,12 +33,19 @@ def load_data(data_dir=ROOT / "data/brut", sample=False):
     quality["duplicates"] = int(clicks.duplicated().sum())
     clicks = clicks.drop_duplicates().sort_values(["user_id", "click_timestamp"], kind="stable").reset_index(drop=True)
     metadata = pd.read_csv(data_dir / "articles_metadata.csv")
-    with (data_dir / "articles_embeddings.pickle").open("rb") as file:
-        embeddings = np.asarray(pickle.load(file), dtype=np.float32)
-    if len(metadata) != len(embeddings) or metadata.article_id.duplicated().any():
+    original = data_dir / "articles_embeddings.pickle"
+    if original.is_file():
+        with original.open("rb") as file:
+            embeddings = np.asarray(pickle.load(file), dtype=np.float32)
+        vectors = embeddings
+    else:
+        with np.load(data_dir / "articles_vectors_64.npz", allow_pickle=False) as file:
+            embeddings = {name: file[name] for name in file.files}
+        vectors = embeddings["vectors"]
+    if len(metadata) != len(vectors) or metadata.article_id.duplicated().any():
         raise ValueError("Les métadonnées et embeddings ne correspondent pas")
     required = ["article_id", "category_id", "created_at_ts"]
-    if metadata[required].isna().any().any() or not np.isfinite(embeddings).all():
+    if metadata[required].isna().any().any() or not np.isfinite(vectors).all():
         raise ValueError("Métadonnées ou embeddings incomplets")
     if not clicks.click_article_id.isin(metadata.article_id).all():
         raise ValueError("Un article consulté manque dans le catalogue")
@@ -59,6 +66,20 @@ def time_periods(clicks):
 
 
 def prepare_catalog(metadata, embeddings, clicks, cutoff, dimensions=64):
+    order = np.argsort(metadata.article_id.to_numpy())
+    catalog = {
+        "article_ids": metadata.article_id.to_numpy(dtype=np.int32)[order],
+        "categories": metadata.category_id.to_numpy(dtype=np.int32)[order],
+        "published_at": metadata.created_at_ts.to_numpy(dtype=np.int64)[order],
+    }
+    if isinstance(embeddings, dict):
+        if int(embeddings["validation_start"]) != cutoff or not np.array_equal(catalog["article_ids"], embeddings["article_ids"]):
+            raise ValueError("Les vecteurs du ZIP correspondent au découpage et au catalogue d'origine.")
+        if embeddings["vectors"].shape != (len(metadata), dimensions):
+            raise ValueError("La dimension demandée doit correspondre aux vecteurs du ZIP.")
+        catalog.update({name: embeddings[name] for name in ("vectors", "pca_mean", "pca_components")})
+        return catalog, None
+
     fit = (metadata.created_at_ts < cutoff) & metadata.article_id.isin(
         clicks.loc[clicks.click_timestamp < cutoff, "click_article_id"].unique())
     rows = np.flatnonzero(fit.to_numpy())
@@ -72,9 +93,6 @@ def prepare_catalog(metadata, embeddings, clicks, cutoff, dimensions=64):
         batch = pca.transform(embeddings[start:start + 50000]).astype(np.float32)
         batch /= np.maximum(np.linalg.norm(batch, axis=1, keepdims=True), 1e-12)
         vectors[start:start + len(batch)] = batch
-    order = np.argsort(metadata.article_id.to_numpy())
-    catalog = {"article_ids": metadata.article_id.to_numpy(dtype=np.int32)[order],
-               "vectors": vectors[order], "categories": metadata.category_id.to_numpy(dtype=np.int32)[order],
-               "published_at": metadata.created_at_ts.to_numpy(dtype=np.int64)[order],
-               "pca_mean": pca.mean_.astype(np.float32), "pca_components": pca.components_.astype(np.float32)}
+    catalog.update(vectors=vectors[order], pca_mean=pca.mean_.astype(np.float32),
+                   pca_components=pca.components_.astype(np.float32))
     return catalog, float(pca.explained_variance_ratio_.sum())
