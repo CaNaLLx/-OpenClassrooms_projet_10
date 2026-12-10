@@ -8,7 +8,7 @@ import azure.functions as func
 from azure.identity import ManagedIdentityCredential
 from azure.storage.blob import BlobClient
 
-from src.recommender import METHODS, Recommender
+from src.recommender import Recommender
 
 
 app = func.FunctionApp(http_auth_level=func.AuthLevel.FUNCTION)
@@ -36,44 +36,32 @@ def json_response(data, status=200):
     )
 
 
-def parse_id(value):
-    number = int(value)
-    if not 0 <= number <= 2_147_483_647:
-        raise ValueError
-    return number
+def error_response(message, status=400):
+    return json_response({"error": message}, status)
+
+
+def model_unavailable():
+    logging.exception("Modèle indisponible")
+    return error_response("Le modèle est indisponible.", 503)
 
 
 @app.route(route="recommend", methods=["GET"])
 def recommend(req: func.HttpRequest) -> func.HttpResponse:
     try:
-        user_id = parse_id(req.params.get("user_id", ""))
-        method = req.params.get("method")
-        if method is not None and method not in METHODS:
-            return json_response({"error": "Méthode inconnue."}, 400)
-        period = req.params.get("period", "latest")
-        if period not in ("latest", "last_reads"):
-            return json_response({"error": "Période inconnue."}, 400)
-        raw_seeds = req.params.get("seed_articles")
-        seeds = None if raw_seeds is None else [parse_id(value) for value in raw_seeds.split(",") if value]
-        if seeds is not None and len(seeds) > 10:
-            return json_response({"error": "Dix préférences maximum."}, 400)
+        user_id = int(req.params.get("user_id", ""))
     except ValueError:
-        return json_response({"error": "Identifiant utilisateur ou article invalide."}, 400)
+        return error_response("Identifiant utilisateur invalide.")
+    if not 0 <= user_id <= 2_147_483_647:
+        return error_response("Identifiant utilisateur invalide.")
 
     try:
-        model = get_model()
+        result = get_model().recommend(user_id)
     except Exception:
-        logging.exception("Chargement du modèle impossible")
-        return json_response({"error": "Le modèle est indisponible."}, 503)
+        return model_unavailable()
 
-    at_time = model.reference_time if period == "latest" else model.cutoff - 1
-    try:
-        result = model.recommend(user_id, method, at_time, seeds)
-    except ValueError as error:
-        return json_response({"error": str(error)}, 400)
     if len(result["article_ids"]) != 5:
-        return json_response({"error": "Moins de cinq articles disponibles et non lus."}, 422)
-    return json_response(result)
+        return error_response("Moins de cinq articles disponibles et non lus.", 422)
+    return json_response({"articles": result["articles"]})
 
 
 @app.route(route="options", methods=["GET"])
@@ -81,5 +69,4 @@ def options(req: func.HttpRequest) -> func.HttpResponse:
     try:
         return json_response(get_model().interface_options())
     except Exception:
-        logging.exception("Options du modèle indisponibles")
-        return json_response({"error": "Le modèle est indisponible."}, 503)
+        return model_unavailable()

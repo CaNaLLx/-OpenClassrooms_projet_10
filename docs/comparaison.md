@@ -27,4 +27,4 @@ Le contenu est retenu dès la validation pour sa capacité à personnaliser les 
 - **Répétition des sujets.** Pour l’utilisateur **16**, les cinq suggestions de contenu sont de la même catégorie. Les cinq suggestions collaboratives couvrent cinq catégories. L’exemple montre la concentration d’une liste. Un effet de bulle demanderait un suivi sur plusieurs visites.
 - **Article sans clic.** L’article **361107**, cliqué par l’utilisateur **808**, arrive troisième avec le contenu. Il est absent des cinq suggestions collaboratives.
 
-Le **13 mars 2018**, date de la dernière publication du jeu, sert d’aujourd’hui dans l’interface. Les mesures de la comparaison restent sur les clics d’octobre 2017. Le choix **Rejouer les dernières consultations** ramène le catalogue à cette période.
+Le **13 mars 2018**, date de la dernière publication du jeu, sert d’aujourd’hui dans l’interface. Le notebook compare les méthodes sur les clics d’octobre 2017 et contient les deux exemples testés.

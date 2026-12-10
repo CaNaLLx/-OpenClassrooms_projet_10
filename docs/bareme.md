@@ -10,6 +10,6 @@
 
 - **CE1** - Le notebook exécuté prépare les données, évalue les modèles et vérifie l’export.
 - **CE2** - Le filtrage collaboratif et le filtrage par contenu sont comparés sur les mêmes cas. [Comparaison](comparaison.md)
-- **CE3** - Les routes HTTPS déployées sur Azure et leur appel depuis Streamlit sur le PC ont été testés. Les deux méthodes affichent cinq articles distincts. Pour utiliser le dashboard Streamlit Cloud, la connexion du dashboard à Azure reste à configurer. [Guide Azure](azure_function.md)
+- **CE3** - L’identifiant sélectionné dans Streamlit est envoyé à Azure Functions. La fonction renvoie cinq articles distincts avec la méthode retenue. [Guide de test Azure](azure_function.md)
 - **CE4** - Les modules séparent préparation, entraînement, évaluation et prédiction.
 - **CE5** - Le code est versionné sur [GitHub](https://github.com/CaNaLLx/-OpenClassrooms_projet_10/tree/codex/comparaison-recommandations).

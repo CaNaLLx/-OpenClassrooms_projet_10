@@ -1,6 +1,8 @@
 # My Content
 
-Streamlit affiche cinq articles pour un utilisateur. Le prototype compare le filtrage collaboratif, le filtrage par contenu et un repère de popularité.
+Streamlit affiche cinq articles pour un utilisateur avec le modèle par contenu retenu. Le notebook compare le contenu, le collaboratif et une référence de popularité.
+
+[Ouvrir la démonstration en ligne](https://mycontent-chardon-p10.streamlit.app/)
 
 ## Lancer en local
 
@@ -14,7 +16,7 @@ py -3.11 -m venv .venv
 
 Le modèle `models/recommender.npz` est créé par le [notebook](notebooks/comparaison_approches.ipynb). Placer les 385 CSV de clics dans `data/brut/clicks/` et les métadonnées dans `data/brut/`. Le notebook ajuste l’ACP depuis `articles_embeddings.pickle` ou utilise les mêmes vecteurs réduits fournis dans le ZIP de dépôt. [Jeu de données Globo.com](https://www.kaggle.com/datasets/gspmoreira/news-portal-user-interactions-by-globocom)
 
-Dans l’interface, choisir un utilisateur et cliquer sur **Afficher cinq articles**. Cocher **Comparer les deux méthodes** pour voir les deux listes. Le choix **Nouvel utilisateur** permet d’essayer avec ou sans premier article apprécié. Les résultats d’évaluation sont sous **Résultats et exemples testés**.
+Dans l’interface, choisir un utilisateur et cliquer sur **Afficher cinq articles**. Le choix **Nouvel utilisateur** montre les recommandations proposées à un profil sans historique.
 
 ## Comprendre le projet
 

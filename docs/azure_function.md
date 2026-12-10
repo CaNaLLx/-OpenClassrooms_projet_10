@@ -2,9 +2,9 @@
 
 ## Démonstration avec la fonction déployée
 
-La Function App `mycontent-chardon-p10-5c0a26` utilise Flex Consumption en France Centre. Son modèle est stocké dans un conteneur privé. Les routes HTTPS et l’affichage des cinq résultats dans Streamlit sur le PC ont été vérifiés.
+Ouvrir le dashboard, choisir un utilisateur et cliquer sur **Afficher cinq articles**. Le choix **Nouvel utilisateur** teste le démarrage sans historique. [Dashboard My Content](https://mycontent-chardon-p10.streamlit.app/)
 
-Depuis PowerShell à la racine du projet, se connecter avec `az login` si nécessaire, puis lancer ce bloc. La clé reste dans le terminal qui lance Streamlit.
+La Function App `mycontent-chardon-p10-5c0a26` utilise Flex Consumption en France Centre. Le modèle est stocké dans un conteneur privé. Pour utiliser la fonction déployée depuis son PC, se connecter avec `az login` si nécessaire, puis lancer ce bloc depuis la racine du projet.
 
 ```powershell
 $group = 'rg-mycontent'
@@ -14,8 +14,6 @@ $env:AZURE_FUNCTION_URL = 'https://mycontent-chardon-p10-5c0a26.azurewebsites.ne
 $env:AZURE_FUNCTION_KEY = az functionapp keys list -g $group -n $functionApp --query functionKeys.default -o tsv
 .\.venv\Scripts\python.exe -m streamlit run app/app.py
 ```
-
-Le dashboard Streamlit Cloud existe. Pour la démo publique, il lui faut les deux paramètres ci-dessus dans ses secrets privés.
 
 ## Test local
 
@@ -29,12 +27,12 @@ Le fichier `models/recommender.npz` doit avoir été généré par le notebook. 
 Le lanceur utilise Azure Functions Core Tools v4. Dans un second terminal :
 
 ```powershell
-(Invoke-RestMethod 'http://localhost:7071/api/recommend?user_id=1956').article_ids
+(Invoke-RestMethod 'http://localhost:7071/api/recommend?user_id=1956').articles
 $env:AZURE_FUNCTION_URL = 'http://localhost:7071/api'
 .\.venv\Scripts\python.exe -m streamlit run app/app.py
 ```
 
-Vérifier que l’interface indique **Calcul par Azure Functions** et affiche cinq articles. Les deux routes sont `/api/options` pour les choix utilisateur et `/api/recommend` pour les suggestions. [Exécution locale avec Core Tools](https://learn.microsoft.com/azure/azure-functions/functions-run-local)
+Vérifier que l’interface indique **Calcul par Azure Functions** et affiche cinq articles. `GET /api/options` fournit la liste des utilisateurs. `GET /api/recommend?user_id=1956` applique le modèle retenu à la date la plus récente du jeu. [Exécution locale avec Core Tools](https://learn.microsoft.com/azure/azure-functions/functions-run-local)
 
 ## Déploiement
 
@@ -42,7 +40,7 @@ Vérifier que l’interface indique **Calcul par Azure Functions** et affiche ci
 2. Activer l’identité managée système de la Function App et lui donner le rôle **Storage Blob Data Reader** sur le conteneur.
 3. Définir les paramètres ci-dessous dans la Function App.
 4. Déployer l’archive avec les commandes ci-dessous depuis la racine.
-5. Pour la démo en ligne, déployer `app/app.py` depuis la branche GitHub sur Streamlit Community Cloud. Renseigner l’URL HTTPS de la Function App suivie de `/api` et une clé d’hôte Azure dans les secrets Streamlit.
+5. Pour la démo en ligne, déployer `app/app.py` depuis la branche GitHub sur Streamlit Community Cloud. Renseigner l’URL HTTPS de la Function App suivie de `/api` et une clé Azure dédiée dans les secrets Streamlit.
 
 | Paramètre Azure | Valeur |
 |---|---|
@@ -59,7 +57,7 @@ az functionapp deployment source config-zip --resource-group "<groupe>" --name "
 
 ```toml
 AZURE_FUNCTION_URL = "https://<hôte Azure>/api"
-AZURE_FUNCTION_KEY = "<clé d’hôte>"
+AZURE_FUNCTION_KEY = "<clé dédiée>"
 ```
 
 Depuis la démo en ligne, choisir un identifiant et vérifier les cinq articles. La fonction charge le modèle avec le SDK Blob Storage au premier appel et le garde en mémoire. Le plan Azure est prévu sans instance Always Ready. Blob Storage a sa propre tarification.
