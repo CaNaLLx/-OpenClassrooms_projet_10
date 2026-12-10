@@ -1,5 +1,22 @@
 # Tester et déployer Azure Functions
 
+## Démonstration avec la fonction déployée
+
+La Function App `mycontent-chardon-p10-5c0a26` utilise Flex Consumption en France Centre. Son modèle est stocké dans un conteneur privé. Les routes HTTPS et l’affichage des cinq résultats dans Streamlit sur le PC ont été vérifiés.
+
+Depuis PowerShell à la racine du projet, se connecter avec `az login` si nécessaire, puis lancer ce bloc. La clé reste dans le terminal qui lance Streamlit.
+
+```powershell
+$group = 'rg-mycontent'
+$functionApp = 'mycontent-chardon-p10-5c0a26'
+az functionapp start -g $group -n $functionApp
+$env:AZURE_FUNCTION_URL = 'https://mycontent-chardon-p10-5c0a26.azurewebsites.net/api'
+$env:AZURE_FUNCTION_KEY = az functionapp keys list -g $group -n $functionApp --query functionKeys.default -o tsv
+.\.venv\Scripts\python.exe -m streamlit run app/app.py
+```
+
+Le dashboard Streamlit Cloud existe. Pour la démo publique, il lui faut les deux paramètres ci-dessus dans ses secrets privés.
+
 ## Test local
 
 Le fichier `models/recommender.npz` doit avoir été généré par le notebook. Dans PowerShell, depuis la racine :

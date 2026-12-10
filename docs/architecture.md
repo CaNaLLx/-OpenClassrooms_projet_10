@@ -1,24 +1,26 @@
 # Architecture de My Content
 
-## Prototype
+## Prototype déployé
 
 ```mermaid
 flowchart LR
     D[Données Globo.com] --> N[Notebook et scripts]
     N --> M[Modèle NPZ]
     N --> R[Résultats et exemples JSON]
-    M --> F[Azure Function en local]
+    M --> B[Blob Storage privé]
+    B --> F[Azure Functions Flex Consumption]
     U[Utilisateur] --> S[Streamlit]
-    S -->|Identifiant par HTTP| F
+    S -->|Identifiant par HTTPS| F
     F -->|Cinq articles| S
     R --> S
 ```
 
 - **Notebook et scripts** contrôlent les dates, entraînent et comparent les deux méthodes, puis exportent les résultats.
-- **Azure Function** charge le modèle et répond à `/api/options` et à `/api/recommend`. Core Tools exécute ces routes en local.
-- **Streamlit** présente les identifiants, transmet le choix et affiche cinq articles. Pour les essais locaux, il peut aussi lire directement le fichier modèle.
+- **Blob Storage** conserve le fichier NPZ. L’identité managée de la fonction lui donne accès au conteneur privé.
+- **Azure Function** charge le modèle et répond à `/api/options` et à `/api/recommend`. Core Tools permet aussi de tester ces routes en local.
+- **Streamlit** présente les identifiants, transmet le choix et affiche cinq articles. Le parcours Streamlit avec les routes Azure déployées a été vérifié sur le PC.
 
-## Cible sur Azure
+## Cible pour mettre à jour le catalogue et les profils
 
 ```mermaid
 flowchart LR
